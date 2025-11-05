@@ -6,10 +6,11 @@ import EmojiSticker from "@/components/EmojiSticker";
 import IconButton from "@/components/IconButton";
 import ImageViewer from "@/components/ImageViewer";
 import * as ImagePicker from "expo-image-picker";
-import { useState } from "react";
+import * as MediaLibrary from "expo-media-library";
+import { useEffect, useRef, useState } from "react";
 import { ImageSourcePropType, StyleSheet, View } from "react-native";
-import { GestureHandlerRootView } from 'react-native-gesture-handler';
-
+import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { captureRef } from "react-native-view-shot";
 
 const PlaceHolderImg = require("@/assets/images/background-image.png");
 
@@ -20,6 +21,14 @@ export default function Index() {
   const [pickedEmoji, setPickedEmoji] = useState<
     ImageSourcePropType | undefined
   >(undefined);
+  const [permResponse, requestPerm] = MediaLibrary.usePermissions();
+  const imageRef = useRef<View>(null);
+
+  useEffect(() => {
+    if (!permResponse?.granted) {
+      requestPerm();
+    }
+  }, []);
 
   const pickImgAsync = async () => {
     let res = await ImagePicker.launchImageLibraryAsync({
@@ -47,13 +56,31 @@ export default function Index() {
     setIsModalVisible(false);
   };
 
-  const onSaveImgSync = async () => {};
+  const onSaveImgSync = async () => {
+    try {
+      const localUri = await captureRef(imageRef, {
+        height: 440,
+        quality: 1,
+      });
+
+      await MediaLibrary.saveToLibraryAsync(localUri);
+      if (localUri) {
+        alert("Saved!");
+      }
+    } catch (e) {
+      console.log(e);
+    }
+  };
 
   return (
     <GestureHandlerRootView style={styles.container}>
       <View style={styles.imageContainer}>
-        <ImageViewer imgSource={PlaceHolderImg} selectedImg={slctImg} />
-        {pickedEmoji && <EmojiSticker imageSize={40} stickerSrc={pickedEmoji} />}
+        <View ref={imageRef} collapsable={false}>
+          <ImageViewer imgSource={PlaceHolderImg} selectedImg={slctImg} />
+          {pickedEmoji && (
+            <EmojiSticker imageSize={40} stickerSrc={pickedEmoji} />
+          )}
+        </View>
       </View>
       {showAppOpt ? (
         <View style={styles.optionsContainer}>
